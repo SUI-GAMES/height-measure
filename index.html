@@ -54,7 +54,7 @@ small {color:#aab5c5;}
 <body>
 
 <h1>📏 身長計測アプリ</h1>
-<p>HEIGHT MEASURE</p>
+<p>HEIGHT MEASURE · v1.3</p>
 
 <button onclick="startCamera()">カメラ起動</button>
 <button onclick="capture()">撮影する</button>
@@ -65,7 +65,7 @@ small {color:#aab5c5;}
 <p>人物までの距離（実測値）</p>
 <input id="distance" type="number" placeholder="例：3" min="0.5" step="0.1"> m
 
-<p id="guide">全身が入るように撮影してください。</p>
+<div id="adjust" hidden><p>頭の線（緑）</p><input aria-label="頭の線" id="headRange" type="range" min="0" max="1000" style="width:90%"><p>足の線（黄）</p><input aria-label="足の線" id="footRange" type="range" min="0" max="1000" style="width:90%"></div><p id="guide">全身が入るように撮影してください。</p>
 
 <button onclick="calculate()">身長を計測</button>
 <button onclick="resetPoints()">やり直す</button>
@@ -126,6 +126,7 @@ function capture(){
   ctx.drawImage(video,0,0);
   photo=ctx.getImageData(0,0,canvas.width,canvas.height);
   points=[];
+  document.getElementById("adjust").hidden=true;
   result.textContent="-- cm";
   canvas.hidden=false;
   video.hidden=true;
@@ -150,6 +151,8 @@ canvas.addEventListener("pointermove",e=>{if(dragging<0)return;points[dragging]=
 for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{dragging=-1;});
 
 function drawPoints(){
+  document.getElementById("adjust").hidden=points.length!==2;
+  if(points.length===2){document.getElementById("headRange").value=points[0].y/canvas.height*1000;document.getElementById("footRange").value=points[1].y/canvas.height*1000;}
   ctx.putImageData(photo,0,0);
   ctx.strokeStyle="#4ade80";
   ctx.fillStyle="#4ade80";
@@ -166,6 +169,7 @@ function drawPoints(){
   });
 }
 
+for(const [id,i] of [["headRange",0],["footRange",1]]) document.getElementById(id).addEventListener("input",e=>{if(points.length!==2)return;points[i].y=Number(e.target.value)*canvas.height/1000;drawPoints();result.textContent="-- cm";});
 function calculate(){
   if(points.length!==2){
     guide.textContent="頭と足の位置を指定してください。";
