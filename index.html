@@ -86,6 +86,7 @@ let stream;
 let starting=false;
 let points = [];
 let photo;
+let dragging=-1;
 
 async function startCamera(){
   if(starting)return;
@@ -131,28 +132,30 @@ function capture(){
   if(stream){
     stream.getTracks().forEach(t=>t.stop());
   }
-  guide.textContent="頭の一番上をタップしてください。";
+  guide.textContent="頭の一番上をタップしてください。線は後から指で動かせます。";
 }
 
+function position(e){const r=canvas.getBoundingClientRect();return {x:Math.max(0,Math.min(canvas.width,(e.clientX-r.left)*canvas.width/r.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-r.top)*canvas.height/r.height))};}
 canvas.addEventListener("pointerdown",e=>{
-  if(!photo || points.length>=2)return;
-  const r=canvas.getBoundingClientRect();
-  points.push({
-    x:(e.clientX-r.left)*canvas.width/r.width,
-    y:(e.clientY-r.top)*canvas.height/r.height
-  });
-  drawPoints();
-  guide.textContent=points.length===1
-    ?"足の裏の位置をタップしてください。"
-    :"身長を計測ボタンを押してください。";
+ if(!photo)return;
+ e.preventDefault();
+ const p=position(e);
+ if(points.length<2){dragging=points.length;points.push(p);}
+ else {dragging=Math.abs(points[0].y-p.y)<=Math.abs(points[1].y-p.y)?0:1;points[dragging]=p;}
+ canvas.setPointerCapture(e.pointerId);
+ drawPoints();
+ guide.textContent=points.length===1?"次に足元をタップしてください。":"上下の線を指でドラッグして微調整できます。";
 });
+canvas.addEventListener("pointermove",e=>{if(dragging<0)return;points[dragging]=position(e);drawPoints();result.textContent="-- cm";});
+for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,()=>{dragging=-1;});
 
 function drawPoints(){
   ctx.putImageData(photo,0,0);
   ctx.strokeStyle="#4ade80";
   ctx.fillStyle="#4ade80";
-  ctx.lineWidth=4;
-  points.forEach(p=>{
+  ctx.lineWidth=Math.max(3,canvas.width/180);
+  points.forEach((p,i)=>{
+    ctx.strokeStyle=ctx.fillStyle=i===0?"#4ade80":"#fbbf24";
     ctx.beginPath();
     ctx.arc(p.x,p.y,8,0,Math.PI*2);
     ctx.fill();
