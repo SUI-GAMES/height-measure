@@ -1,0 +1,188 @@
+
+ 
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>身長計測アプリ</title>
+<style>
+body {
+  background:#101827;
+  color:white;
+  font-family:sans-serif;
+  text-align:center;
+  margin:0;
+  padding:15px;
+}
+h1 {font-size:25px;}
+button {
+  background:#1688ef;
+  color:white;
+  border:0;
+  border-radius:12px;
+  padding:15px;
+  margin:8px;
+  font-size:17px;
+}
+input {
+  width:90px;
+  padding:10px;
+  font-size:18px;
+  border-radius:8px;
+}
+canvas {
+  width:100%;
+  max-width:480px;
+  background:#000;
+  border-radius:12px;
+  touch-action:none;
+}
+video {
+  width:100%;
+  max-width:480px;
+  border-radius:12px;
+}
+#result {
+  font-size:42px;
+  color:#4ade80;
+  font-weight:bold;
+}
+small {color:#aab5c5;}
+</style>
+</head>
+<body>
+
+<h1>📏 身長計測アプリ</h1>
+<p>HEIGHT MEASURE</p>
+
+<button onclick="startCamera()">カメラ起動</button>
+<button onclick="capture()">撮影する</button>
+
+<video id="video" autoplay playsinline muted></video>
+<canvas id="canvas" hidden></canvas>
+
+<p>人物までの距離</p>
+<input id="distance" type="number" value="3" min="0.5" step="0.1"> m
+
+<p id="guide">全身が入るように撮影してください。</p>
+
+<button onclick="calculate()">身長を計測</button>
+<button onclick="resetPoints()">やり直す</button>
+
+<div id="result">-- cm</div>
+
+<p><small>※身長は推定値です。撮影条件によって誤差が生じます。</small></p>
+<p>© SUI-GAMES</p>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+const guide = document.getElementById("guide");
+const result = document.getElementById("result");
+
+let stream;
+let points = [];
+let photo;
+
+async function startCamera(){
+  try {
+    if(stream){
+      stream.getTracks().forEach(t=>t.stop());
+    }
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{
+        facingMode:{ideal:"environment"}
+      },
+      audio:false
+    });
+    video.srcObject = stream;
+    video.hidden = false;
+    canvas.hidden = true;
+    await video.play();
+    guide.textContent =
+      "スマホを垂直に持ち、全身を撮影してください。";
+  } catch(e){
+    guide.textContent =
+      "カメラを起動できません。Safariのカメラ許可を確認してください。";
+  }
+}
+
+function capture(){
+  if(!video.videoWidth){
+    guide.textContent="先にカメラを起動してください。";
+    return;
+  }
+  canvas.width=video.videoWidth;
+  canvas.height=video.videoHeight;
+  ctx.drawImage(video,0,0);
+  photo=ctx.getImageData(0,0,canvas.width,canvas.height);
+  points=[];
+  result.textContent="-- cm";
+  canvas.hidden=false;
+  video.hidden=true;
+  if(stream){
+    stream.getTracks().forEach(t=>t.stop());
+  }
+  guide.textContent="頭の一番上をタップしてください。";
+}
+
+canvas.addEventListener("pointerdown",e=>{
+  if(!photo || points.length>=2)return;
+  const r=canvas.getBoundingClientRect();
+  points.push({
+    x:(e.clientX-r.left)*canvas.width/r.width,
+    y:(e.clientY-r.top)*canvas.height/r.height
+  });
+  drawPoints();
+  guide.textContent=points.length===1
+    ?"足の裏の位置をタップしてください。"
+    :"身長を計測ボタンを押してください。";
+});
+
+function drawPoints(){
+  ctx.putImageData(photo,0,0);
+  ctx.strokeStyle="#4ade80";
+  ctx.fillStyle="#4ade80";
+  ctx.lineWidth=4;
+  points.forEach(p=>{
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,8,0,Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0,p.y);
+    ctx.lineTo(canvas.width,p.y);
+    ctx.stroke();
+  });
+}
+
+function calculate(){
+  if(points.length!==2){
+    guide.textContent="頭と足の位置を指定してください。";
+    return;
+  }
+  const d=Number(document.getElementById("distance").value);
+  if(!Number.isFinite(d)||d<=0){
+    guide.textContent="正しい撮影距離を入力してください。";
+    return;
+  }
+  const pixels=Math.abs(points[1].y-points[0].y);
+  const fov=(canvas.height>=canvas.width?65:50)*Math.PI/180;
+  const focal=canvas.height/(2*Math.tan(fov/2));
+  const height=d*pixels/focal*100;
+  result.textContent="約 "+height.toFixed(1)+" cm";
+  guide.textContent="計測完了（推定値）";
+}
+
+function resetPoints(){
+  points=[];
+  result.textContent="-- cm";
+  if(photo){
+    ctx.putImageData(photo,0,0);
+    guide.textContent="頭の一番上をタップしてください。";
+  }
+}
+</script>
+</body>
+</html>
