@@ -62,8 +62,8 @@ small {color:#aab5c5;}
 <video id="video" autoplay playsinline muted></video>
 <canvas id="canvas" hidden></canvas>
 
-<p>人物までの距離</p>
-<input id="distance" type="number" value="3" min="0.5" step="0.1"> m
+<p>人物までの距離（実測値）</p>
+<input id="distance" type="number" placeholder="例：3" min="0.5" step="0.1"> m
 
 <p id="guide">全身が入るように撮影してください。</p>
 
@@ -72,7 +72,7 @@ small {color:#aab5c5;}
 
 <div id="result">-- cm</div>
 
-<p><small>※身長は推定値です。撮影条件によって誤差が生じます。</small></p>
+<p><small>※カメラの画角を仮定した概算です。端末や撮影条件によって大きな誤差が生じる場合があります。</small></p>
 <p>© SUI-GAMES</p>
 
 <script>
@@ -83,11 +83,15 @@ const guide = document.getElementById("guide");
 const result = document.getElementById("result");
 
 let stream;
+let starting=false;
 let points = [];
 let photo;
 
 async function startCamera(){
+  if(starting)return;
+  starting=true;
   try {
+    if(!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error("HTTPSのSafariで開いてください");
     if(stream){
       stream.getTracks().forEach(t=>t.stop());
     }
@@ -105,7 +109,9 @@ async function startCamera(){
       "スマホを垂直に持ち、全身を撮影してください。";
   } catch(e){
     guide.textContent =
-      "カメラを起動できません。Safariのカメラ許可を確認してください。";
+      "カメラ起動失敗："+(e.name||"")+" "+e.message+"。Safariでカメラ許可を確認してください。";
+  } finally {
+    starting=false;
   }
 }
 
@@ -183,6 +189,7 @@ function resetPoints(){
     guide.textContent="頭の一番上をタップしてください。";
   }
 }
+window.addEventListener("pagehide",()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
 </script>
 </body>
 </html>
